@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vestige · 数据主体权利编排</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f766e'/><path d='M9 21l7-11 7 11z' fill='%23f8fafc'/></svg>" />
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#1a1f26; --ink-2:#5b6572; --ink-3:#8b95a3;
+    --line:#e3e7ec; --line-2:#eef1f5;
+    --teal:#0f766e; --teal-soft:#e6f4f2; --blue:#1d4ed8; --blue-soft:#eaeffd;
+    --amber:#b45309; --amber-soft:#fdf3e3; --red:#b42318; --red-soft:#fdecea;
+    --green:#15803d; --green-soft:#e9f6ee; --violet:#6d28d9; --violet-soft:#f1ecfd;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:13px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+  button{font:inherit;cursor:pointer}
+  h1,h2,h3,h4{margin:0;font-weight:600}
+  .mono{font-family:var(--mono);font-size:11.5px}
+  header{display:flex;align-items:center;gap:16px;padding:12px 18px;background:var(--panel);
+    border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+  .brand{display:flex;align-items:baseline;gap:10px}
+  .brand b{font-size:16px;letter-spacing:.4px}
+  .brand span{color:var(--ink-3);font-size:12px}
+  .top-stats{display:flex;gap:18px;margin-left:auto;align-items:center}
+  .stat{display:flex;flex-direction:column;line-height:1.2}
+  .stat i{font-style:normal;color:var(--ink-3);font-size:11px}
+  .stat b{font-size:14px;font-family:var(--mono)}
+  .ghost{border:1px solid var(--line);background:var(--panel);color:var(--ink-2);
+    border-radius:6px;padding:5px 10px}
+  .ghost:hover{border-color:#cbd5e1;color:var(--ink)}
+  .primary{background:var(--teal);border:1px solid var(--teal);color:#fff;border-radius:6px;padding:6px 12px}
+  .primary:hover{background:#0d6a63}
+  .primary:disabled{opacity:.45;cursor:not-allowed}
+  .layout{display:grid;grid-template-columns:352px minmax(0,1fr);gap:14px;padding:14px 18px 40px;align-items:start}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  .panel-h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line-2)}
+  .panel-h h3{font-size:12.5px;letter-spacing:.3px}
+  .panel-h .meta{margin-left:auto;color:var(--ink-3);font-size:11px}
+  .panel-b{padding:10px 12px}
+  .scroll{max-height:calc(100vh - 210px);overflow:auto}
+  .scroll::-webkit-scrollbar{width:8px}
+  .scroll::-webkit-scrollbar-thumb{background:#d7dde5;border-radius:4px}
+
+  /* 数据地图 */
+  .sys{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;overflow:hidden}
+  .sys-h{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#fbfcfd;cursor:pointer}
+  .sys-h:hover{background:#f5f8fa}
+  .sys-h b{font-size:12.5px}
+  .impact{font-size:10px;padding:1px 6px;border-radius:99px;border:1px solid}
+  .impact.high{color:var(--red);border-color:#f3c9c4;background:var(--red-soft)}
+  .impact.medium{color:var(--amber);border-color:#f2ddba;background:var(--amber-soft)}
+  .impact.low{color:var(--ink-2);border-color:var(--line);background:#f6f7f9}
+  .ds{padding:6px 10px 8px 18px;border-top:1px dashed var(--line-2)}
+  .ds-name{font-family:var(--mono);font-size:11px;color:var(--ink-2);margin-bottom:4px}
+  .fld{display:flex;align-items:center;gap:6px;padding:2px 0;font-size:12px}
+  .fld .nm{font-family:var(--mono);font-size:11.5px}
+  .tag{font-size:10px;padding:0 5px;border-radius:4px;border:1px solid var(--line);color:var(--ink-3)}
+  .tag.pii{color:var(--violet);border-color:#ddd0fb;background:var(--violet-soft)}
+  .tag.loc{color:var(--blue);border-color:#d3ddfb;background:var(--blue-soft)}
+  .tag.warn{color:var(--amber);border-color:#f0d9b5;background:var(--amber-soft)}
+  .tag.off{color:var(--ink-3)}
+  .dot{width:5px;height:5px;border-radius:50%;background:#cfd7e0;margin-left:auto}
+
+  /* tab */
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line-2);padding:0 8px}
+  .tab{border:0;background:none;padding:9px 12px;color:var(--ink-3);font-size:12.5px;border-bottom:2px solid transparent}
+  .tab.active{color:var(--ink);border-bottom-color:var(--teal);font-weight:600}
+  .view{display:none}
+  .view.active{display:block}
+
+  /* 请求 */
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line-2);font-size:12px;vertical-align:middle}
+  th{color:var(--ink-3);font-weight:500;font-size:11px;letter-spacing:.3px;background:#fbfcfd}
+  tr.clickable{cursor:pointer}
+  tr.clickable:hover td{background:#f7fafb}
+  .pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid}
+  .s-received{color:var(--ink-2);border-color:var(--line);background:#f4f6f8}
+  .s-triaged,.s-planned{color:var(--blue);border-color:#cfdbfb;background:var(--blue-soft)}
+  .s-executing,.s-verifying{color:var(--amber);border-color:#f0d9b5;background:var(--amber-soft)}
+  .s-completed{color:var(--green);border-color:#c6e6d2;background:var(--green-soft)}
+  .s-partially_failed,.s-rejected{color:var(--red);border-color:#f3c9c4;background:var(--red-soft)}
+  .s-cancelled{color:var(--ink-3);border-color:var(--line);background:#f4f6f8}
+  .s-succeeded{color:var(--green);border-color:#c6e6d2;background:var(--green-soft)}
+  .s-pending{color:var(--ink-2);border-color:var(--line);background:#f4f6f8}
+  .s-running{color:var(--blue);border-color:#cfdbfb;background:var(--blue-soft)}
+  .s-dead{color:var(--red);border-color:#f3c9c4;background:var(--red-soft)}
+  .s-awaiting_approval{color:var(--amber);border-color:#f0d9b5;background:var(--amber-soft)}
+
+  .form{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+  .form label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--ink-2)}
+  .form input,.form select{border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:12px;background:#fff}
+  .form .wide{grid-column:1 / -1}
+  .check{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-2)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+  .actions button{border:1px solid var(--line);background:#fff;color:var(--ink-2);border-radius:6px;padding:4px 9px;font-size:11.5px}
+  .actions button:hover{border-color:#c9d3de;color:var(--ink)}
+  .actions button.danger{color:var(--red);border-color:#f0cdc8}
+  .actions button.ok{color:var(--green);border-color:#c6e6d2}
+  .hint{color:var(--ink-3);font-size:11px}
+  .kv{display:grid;grid-template-columns:88px 1fr;gap:4px 10px;font-size:12px}
+  .kv i{font-style:normal;color:var(--ink-3);font-size:11px}
+  .steps{display:flex;gap:0;margin:6px 0 10px}
+  .step{flex:1;text-align:center;font-size:10.5px;color:var(--ink-3);position:relative;padding-top:14px}
+  .step:before{content:"";position:absolute;top:4px;left:50%;transform:translateX(-50%);
+    width:8px;height:8px;border-radius:50%;background:#dfe5ec;border:2px solid #fff;box-shadow:0 0 0 1px #dfe5ec}
+  .step:after{content:"";position:absolute;top:7px;left:-50%;width:100%;height:2px;background:#e8edf2;z-index:-1}
+  .step:first-child:after{display:none}
+  .step.done{color:var(--ink)}
+  .step.done:before{background:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+  .step.now{color:var(--teal);font-weight:600}
+  .step.now:before{background:#fff;box-shadow:0 0 0 2px var(--teal)}
+  .empty{padding:22px;text-align:center;color:var(--ink-3);font-size:12px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .card{border:1px solid var(--line);border-radius:8px;padding:10px}
+  .card h4{font-size:11.5px;color:var(--ink-2);margin-bottom:6px;letter-spacing:.3px}
+  .ev{border-left:2px solid var(--line);padding:2px 0 2px 10px;margin:6px 0;position:relative}
+  .ev:before{content:"";position:absolute;left:-4px;top:8px;width:6px;height:6px;border-radius:50%;background:var(--teal)}
+  .ev .t{font-size:11px;color:var(--ink-3)}
+  .ev .b{font-size:12px}
+  .chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:2px 8px;border-radius:99px;
+    border:1px solid var(--line);color:var(--ink-2);background:#fbfcfd}
+  .chip.ok{color:var(--green);border-color:#c6e6d2;background:var(--green-soft)}
+  .chip.bad{color:var(--red);border-color:#f3c9c4;background:var(--red-soft)}
+  .toast{position:fixed;right:18px;bottom:18px;background:#111827;color:#fff;padding:9px 14px;border-radius:8px;
+    font-size:12px;opacity:0;transform:translateY(6px);transition:.18s;z-index:50;max-width:420px}
+  .toast.show{opacity:1;transform:none}
+  .toast.err{background:#7f1d1d}
+  .token-bar{display:flex;gap:6px;align-items:center}
+  .token-bar input{border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-family:var(--mono);font-size:11px;width:230px}
+  details summary{cursor:pointer;color:var(--ink-2);font-size:11.5px}
+  pre{background:#0f172a;color:#e2e8f0;padding:10px;border-radius:8px;overflow:auto;font-family:var(--mono);font-size:11px;max-height:260px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <b>Vestige</b>
+    <span>数据主体权利编排 · 可验证删除</span>
+  </div>
+  <div class="top-stats" id="topStats"></div>
+  <div class="token-bar">
+    <input id="tokenInput" type="password" placeholder="粘贴 Bearer 令牌" />
+    <button class="ghost" onclick="saveToken()">应用</button>
+    <button class="ghost" onclick="loadDemo()">装载演示数据</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- 数据地图 -->
+  <div class="panel">
+    <div class="panel-h">
+      <h3>数据地图</h3>
+      <span class="meta" id="mapMeta"></span>
+    </div>
+    <div class="panel-b scroll" id="map"></div>
+  </div>
+
+  <!-- 右侧工作区 -->
+  <div class="panel">
+    <div class="tabs">
+      <button class="tab active" data-view="impact">影响面</button>
+      <button class="tab" data-view="requests">请求工作台</button>
+      <button class="tab" data-view="evidence">证据与审计</button>
+      <button class="tab" data-view="discovery">PII 发现</button>
+    </div>
+
+    <div class="view active" id="view-impact">
+      <div class="panel-b">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <div class="hint">从全部直接标识字段出发计算的闭包：谁必须处理、谁可以豁免、谁还是缺口。</div>
+          <button class="ghost" onclick="renderImpact()">重新计算</button>
+        </div>
+        <div id="impactStats" class="row" style="margin-bottom:10px"></div>
+        <div id="impactBody"></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-requests">
+      <div class="panel-b">
+        <form class="form" id="reqForm" onsubmit="createRequest(event)">
+          <label>数据主体标识
+            <input name="subject_key" value="alice@example.com" placeholder="email / 手机号 / 客户号" />
+          </label>
+          <label>请求类型
+            <select name="type">
+              <option value="erase">删除（erase）</option>
+              <option value="access">访问（access）</option>
+              <option value="rectify">更正（rectify）</option>
+              <option value="restrict">限制处理（restrict）</option>
+            </select>
+          </label>
+          <label>所在区域
+            <select name="region">
+              <option value="cn">中国（15 天）</option>
+              <option value="eu">欧盟（30 天）</option>
+              <option value="us_ca">美国加州（45 天）</option>
+            </select>
+          </label>
+          <label>合法性基础
+            <select name="legal_basis">
+              <option value="consent_withdrawn">撤回同意</option>
+              <option value="objection_upheld">反对成立</option>
+              <option value="legal_obligation">法定义务</option>
+            </select>
+          </label>
+          <div class="wide row" style="gap:16px">
+            <label class="check"><input type="checkbox" name="withdraw_consents" checked /> 同时撤销该主体的有效同意</label>
+            <label class="check"><input type="checkbox" name="identity_verified" /> 已完成身份核验（访问请求必填）</label>
+            <button class="primary" type="submit">创建请求</button>
+          </div>
+        </form>
+      </div>
+      <div class="panel-b" style="padding-top:0">
+        <div class="row" style="justify-content:space-between;margin:2px 0 6px">
+          <div class="hint">点击一行查看时间线、任务与复检结果。</div>
+          <button class="ghost" onclick="loadRequests()">刷新</button>
+        </div>
+        <div id="reqList"></div>
+        <div id="reqDetail" style="margin-top:12px"></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-evidence">
+      <div class="panel-b">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <div class="hint">证据链按请求独立成链，任何一条被改写都会在此断裂。</div>
+          <button class="ghost" onclick="loadAudit()">校验审计链</button>
+        </div>
+        <div id="auditBox" class="row" style="margin-bottom:10px"></div>
+        <div id="evidenceBody"></div>
+      </div>
+    </div>
+
+    <div class="view" id="view-discovery">
+      <div class="panel-b">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <div class="hint">采样扫描只产出候选，必须人工确认才会进入血缘闭包。</div>
+          <div class="row">
+            <button class="ghost" onclick="runScan()">扫描全部字段</button>
+            <button class="ghost" onclick="loadPending()">刷新</button>
+          </div>
+        </div>
+        <div id="discoveryBody"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (sel) => document.querySelector(sel);
+const fmt = (n) => (n === null || n === undefined) ? "—" : n;
+const esc = (s) => String(fmt(s)).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ts = (v) => v ? new Date(v * 1000).toLocaleString("zh-CN", {hour12:false}) : "—";
+
+let TOKEN = localStorage.getItem("vestige_token") || "";
+let CURRENT = null;
+let MAP = null;
+
+/* ---------- 基础 ---------- */
+const url = new URL(location.href);
+if (url.searchParams.get("token")) {
+  TOKEN = url.searchParams.get("token");
+  localStorage.setItem("vestige_token", TOKEN);
+  url.searchParams.delete("token");
+  history.replaceState({}, "", url.toString());
+}
+$("#tokenInput").value = TOKEN ? "••••••••（已保存）" : "";
+
+// 前端没有构建步骤，至少把异常栈打到控制台，便于排障
+window.addEventListener("error", (e) => console.error("[vestige]", e.message, `${e.filename}:${e.lineno}`));
+window.addEventListener("unhandledrejection", (e) => {
+  const reason = e.reason;
+  console.error("[vestige]", reason && reason.stack ? reason.stack : String(reason));
+});
+
+function toast(msg, bad) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.className = "toast show" + (bad ? " err" : "");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => (el.className = "toast"), 3200);
+}
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({"Authorization": "Bearer " + TOKEN}, opts.headers || {});
+  if (opts.body) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, {...opts, headers});
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = {raw: text}; }
+  if (!res.ok) {
+    const msg = (data && data.error && data.error.message) || ("HTTP " + res.status);
+    throw new Error(msg);
+  }
+  return data;
+}
+
+function saveToken() {
+  const value = $("#tokenInput").value.trim();
+  if (!value || value.startsWith("••")) { toast("请粘贴新令牌", true); return; }
+  TOKEN = value;
+  localStorage.setItem("vestige_token", TOKEN);
+  $("#tokenInput").value = "••••••••（已保存）";
+  boot();
+}
+
+async function loadDemo() {
+  try {
+    const r = await api("/api/admin/seed", {method: "POST", body: "{}"});
+    toast(r.seeded ? `已装载 ${r.systems} 个系统 / ${r.records} 条记录` : "演示数据已存在");
+    boot();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- 概览 + 地图 ---------- */
+async function boot() {
+  if (!TOKEN) { toast("请先在右上角粘贴令牌", true); return; }
+  try {
+    const [overview, map] = await Promise.all([api("/api/catalog/overview"), api("/api/catalog/map")]);
+    MAP = map;
+    renderStats(overview);
+    renderMap(map);
+    renderImpact();
+    loadRequests();
+    loadAudit();
+  } catch (e) { toast(e.message, true); }
+}
+
+function renderStats(o) {
+  const req = o.requests_by_status || {};
+  const totalReq = Object.values(req).reduce((a, b) => a + b, 0);
+  const items = [
+    ["系统", o.catalog.systems],
+    ["字段", o.catalog.fields],
+    ["PII 字段", o.catalog.pii_fields],
+    ["直接标识", o.catalog.locators],
+    ["请求", totalReq],
+    ["已完成", req.completed || 0],
+    ["待处理发现", o.catalog.pending_discoveries],
+  ];
+  $("#topStats").innerHTML = items.map(([k, v]) => `<div class="stat"><i>${k}</i><b>${fmt(v)}</b></div>`).join("");
+}
+
+function renderMap(map) {
+  $("#mapMeta").textContent = `${map.systems.length} 系统 · ${map.edges.length} 条血缘边`;
+  const html = map.systems.map((sys) => {
+    const datasets = sys.datasets.map((ds) => {
+      const fields = ds.fields.map((f) => {
+        const tags = [];
+        if (f.pii_category) tags.push(`<span class="tag pii">${esc(f.pii_category)}</span>`);
+        if (f.is_locator && f.confirmed) tags.push(`<span class="tag loc">locator</span>`);
+        if (f.discovery && f.discovery.status === "pending") tags.push(`<span class="tag warn">待裁定</span>`);
+        if (f.erasable === 0) tags.push(`<span class="tag off">不可删</span>`);
+        return `<div class="fld"><span class="nm">${esc(f.name)}</span>${tags.join("")}<span class="dot"></span></div>`;
+      }).join("");
+      return `<div class="ds"><div class="ds-name">${esc(ds.name)} · 保留 ${ds.retention_days} 天</div>${fields}</div>`;
+    }).join("");
+    return `<div class="sys">
+      <div class="sys-h" onclick="this.parentNode.querySelector('.ds-wrap').style.display =
+        this.parentNode.querySelector('.ds-wrap').style.display === 'none' ? 'block' : 'none'">
+        <b>${esc(sys.name)}</b>
+        <span class="impact ${sys.impact}">${sys.impact}</span>
+        ${sys.approval_needed ? '<span class="tag warn">需审批</span>' : ""}
+        ${sys.fault_mode !== "none" ? `<span class="tag warn">故障:${esc(sys.fault_mode)}</span>` : ""}
+        <span class="dot"></span>
+      </div>
+      <div class="ds-wrap">${datasets}</div>
+    </div>`;
+  }).join("");
+  $("#map").innerHTML = html || '<div class="empty">还没有系统，先装载演示数据</div>';
+}
+
+/* ---------- 影响面 ---------- */
+const ROLE = {
+  locator: ["种子标识", "tag loc"],
+  derived: ["下游副本", "tag pii"],
+  exempt: ["匿名化豁免", "tag off"],
+  unconfirmed: ["未确认缺口", "tag warn"],
+};
+
+async function renderImpact() {
+  try {
+    const data = await api("/api/catalog/impact");
+    const counts = {};
+    data.nodes.forEach((n) => (counts[n.role] = (counts[n.role] || 0) + 1));
+    $("#impactStats").innerHTML = [
+      `<span class="chip">闭包深度 ${data.depth}</span>`,
+      `<span class="chip">需要处理的系统 ${data.systems.length}</span>`,
+      `<span class="chip">种子字段 ${data.seed_count}</span>`,
+      `<span class="chip ok">下游副本 ${counts.derived || 0}</span>`,
+      `<span class="chip">豁免 ${counts.exempt || 0}</span>`,
+      `<span class="chip bad">缺口 ${counts.unconfirmed || 0}</span>`,
+    ].join("");
+
+    const groups = ["locator", "derived", "exempt", "unconfirmed"];
+    const sections = groups.map((role) => {
+      const items = data.nodes.filter((n) => n.role === role);
+      if (!items.length) return "";
+      const rows = items.map((n) => `<tr>
+        <td class="mono">${esc(n.field)}</td>
+        <td>${esc(n.dataset)}</td>
+        <td>${esc(n.system)}</td>
+        <td class="mono">${n.depth}</td>
+        <td class="hint">${esc(n.reason)}</td>
+      </tr>`).join("");
+      return `<h4 style="margin:12px 0 4px;font-size:11.5px;color:var(--ink-2)">
+        ${ROLE[role][0]} <span class="hint">（${items.length}）</span></h4>
+        <table><thead><tr><th>字段</th><th>数据集</th><th>系统</th><th>跳数</th><th>说明</th></tr></thead>
+        <tbody>${rows}</tbody></table>`;
+    }).join("");
+    $("#impactBody").innerHTML = sections || '<div class="empty">没有可计算的闭包</div>';
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- 请求 ---------- */
+async function loadRequests() {
+  try {
+    const data = await api("/api/requests?limit=30");
+    const items = data.items;
+    if (!items.length) { $("#reqList").innerHTML = '<div class="empty">还没有请求</div>'; return; }
+    $("#reqList").innerHTML = `<table>
+      <thead><tr><th>请求</th><th>类型</th><th>状态</th><th>任务</th><th>SLA 余</th><th>创建时间</th></tr></thead>
+      <tbody>${items.map((r) => `<tr class="clickable" onclick="loadDetail('${r.id}')">
+        <td class="mono">${esc(r.id)}</td>
+        <td>${esc(r.type)}</td>
+        <td><span class="pill s-${r.status}">${esc(r.status)}</span></td>
+        <td class="mono">${r.succeeded}/${r.task_count}</td>
+        <td>${r.sla_remaining_hours > 0 ? Math.round(r.sla_remaining_hours) + "h" : '<span style="color:var(--red)">逾期</span>'}</td>
+        <td class="hint">${ts(r.created_at)}</td>
+      </tr>`).join("")}</tbody></table>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+async function createRequest(ev) {
+  ev.preventDefault();
+  const form = ev.target;
+  const type = form.type.value;
+  const body = {
+    type,
+    subject_key: form.subject_key.value.trim(),
+    region: form.region.value,
+    legal_basis: form.legal_basis.value,
+    options: {
+      withdraw_consents: form.withdraw_consents.checked,
+      identity_verified: form.identity_verified.checked,
+    },
+  };
+  try {
+    const created = await api("/api/requests", {
+      method: "POST",
+      headers: {"Idempotency-Key": "ui-" + Date.now()},
+      body: JSON.stringify(body),
+    });
+    toast("已创建 " + created.id);
+    await loadRequests();
+    loadDetail(created.id);
+  } catch (e) { toast(e.message, true); }
+}
+
+const FLOW = ["received", "triaged", "planned", "executing", "verifying", "completed"];
+
+async function loadDetail(id, scroll = true) {
+  try {
+    const view = await api("/api/requests/" + id);
+    CURRENT = view;
+    const r = view.request;
+    const idx = FLOW.indexOf(r.status);
+    const steps = FLOW.map((s, i) => {
+      const cls = r.status === s ? "now" : (idx > i || ["completed"].includes(r.status) ? "done" : "");
+      return `<div class="step ${cls}">${s}</div>`;
+    }).join("");
+
+    const tasks = view.tasks.map((t) => `<tr>
+      <td>${esc(t.system_name)} ${t.approval_needed ? '<span class="tag warn">审批</span>' : ""}</td>
+      <td class="mono">${esc(t.action)}</td>
+      <td><span class="pill s-${t.state}">${esc(t.state)}</span></td>
+      <td class="mono">${t.attempts}/${t.max_attempts}</td>
+      <td class="mono">${t.affected}</td>
+      <td class="hint">${esc((t.last_error || "").slice(0, 40))}</td>
+    </tr>`).join("");
+
+    const verifications = view.verifications.length ? view.verifications.map((v) => `<tr>
+      <td class="mono">R${v.round}</td><td>${esc(v.system_name)}</td>
+      <td class="mono">${v.before}</td>
+      <td class="mono" style="color:${v.residual ? "var(--red)" : "var(--green)"}">${v.residual}</td>
+      <td>${v.passed ? '<span class="chip ok">通过</span>' : '<span class="chip bad">残留</span>'}</td>
+    </tr>`).join("") : '<tr><td colspan="5" class="hint">尚未复检</td></tr>';
+
+    const exempt = view.fields.filter((f) => f.role === "exempt");
+    const fields = view.fields.filter((f) => f.role !== "exempt").slice(0, 14).map((f) =>
+      `<span class="tag ${f.role === "locator" ? "loc" : "pii"}">${esc(f.system)}/${esc(f.field)}</span>`).join(" ");
+
+    $("#reqDetail").innerHTML = `
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h4 class="mono">${esc(r.id)}</h4>
+          <span class="pill s-${r.status}">${esc(r.status)}</span>
+        </div>
+        <div class="steps">${steps}</div>
+        <div class="grid2">
+          <div class="kv">
+            <i>主体摘要</i><span class="mono">${esc(r.subject_digest.slice(0, 24))}…</span>
+            <i>类型 / 区域</i><span>${esc(r.type)} · ${esc(r.region)}</span>
+            <i>SLA 截止</i><span>${ts(r.sla_due_at)}</span>
+            <i>计划版本</i><span class="mono">v${r.plan_version}</span>
+            <i>审批人</i><span>${esc(r.approved_by || "—")}</span>
+          </div>
+          <div>
+            <div class="actions">
+              <button onclick="act('${r.id}','triage')">受理</button>
+              <button onclick="act('${r.id}','plan')">生成计划</button>
+              <button onclick="act('${r.id}','dispatch')">派发</button>
+              <button class="ok" onclick="act('${r.id}','approve')">审批放行</button>
+              <button class="ok" onclick="act('${r.id}','pursue')">一键推进</button>
+              <button onclick="act('${r.id}','verify')">复检</button>
+              <button onclick="showCert('${r.id}')">删除证明</button>
+              <button class="danger" onclick="act('${r.id}','cancel')">取消</button>
+            </div>
+            <div class="hint" style="margin-top:6px">字段范围：${fields || "—"}</div>
+            ${exempt.length ? `<div class="hint" style="color:var(--amber)">豁免：${exempt.map((f) => esc(f.system + "/" + f.field)).join("、")}</div>` : ""}
+          </div>
+        </div>
+        <h4 style="margin:12px 0 4px">执行任务</h4>
+        <table><thead><tr><th>系统</th><th>动作</th><th>状态</th><th>尝试</th><th>影响行</th><th>最近错误</th></tr></thead>
+        <tbody>${tasks || '<tr><td colspan="6" class="hint">还没有任务</td></tr>'}</tbody></table>
+        <h4 style="margin:12px 0 4px">残留复检</h4>
+        <table><thead><tr><th>轮次</th><th>系统</th><th>执行前</th><th>残留</th><th>结论</th></tr></thead>
+        <tbody>${verifications}</tbody></table>
+      </div>`;
+    if (scroll) $("#reqDetail").scrollIntoView({block: "nearest"});
+  } catch (e) { toast(e.message, true); }
+}
+
+async function act(id, step) {
+  const map = {
+    triage: ["POST", `/api/requests/${id}/triage`, {}],
+    plan: ["POST", `/api/requests/${id}/plan`, {}],
+    dispatch: ["POST", `/api/requests/${id}/dispatch`, {}],
+    approve: ["POST", `/api/requests/${id}/approve`, {}],
+    pursue: ["POST", `/api/requests/${id}/pursue`, {}],
+    verify: ["POST", `/api/requests/${id}/verify`, {}],
+    cancel: ["POST", `/api/requests/${id}/cancel`, {reason: "console"}],
+  };
+  const [method, path, body] = map[step];
+  try {
+    const result = await api(path, {method, body: JSON.stringify(body)});
+    const label = result.status || result.plan_version && ("v" + result.plan_version) || "ok";
+    toast(`${step} → ${label}`);
+    await loadRequests();
+    await loadDetail(id);
+    renderImpact();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function showCert(id) {
+  try {
+    const cert = await api(`/api/requests/${id}/certificate`);
+    $("#evidenceBody").innerHTML = `
+      <div class="row" style="margin-bottom:8px">
+        <span class="chip ${cert.evidence_chain.valid ? "ok" : "bad"}">证据链 ${cert.evidence_chain.valid ? "有效" : "断裂"}</span>
+        <span class="chip">覆盖系统 ${cert.systems_covered.length}</span>
+        <span class="chip">证据 ${cert.evidence_count} 条</span>
+      </div>
+      <div class="hint" style="margin-bottom:6px">${esc(cert.statement)}</div>
+      <pre>${esc(JSON.stringify(cert, null, 2))}</pre>`;
+    document.querySelector('.tab[data-view="evidence"]').click();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- 证据与审计 ---------- */
+async function loadAudit() {
+  try {
+    const audit = await api("/api/admin/audit/verify");
+    $("#auditBox").innerHTML = `
+      <span class="chip ${audit.valid ? "ok" : "bad"}">审计链 ${audit.valid ? "完整" : "断裂@" + audit.broken_seq}</span>
+      <span class="chip">已校验 ${audit.checked} 条</span>`;
+    if (!CURRENT) {
+      const reqs = await api("/api/requests?limit=30");
+      const done = reqs.items.find((r) => r.status === "completed");
+      if (done) return loadEvidence(done.id);
+      $("#evidenceBody").innerHTML = '<div class="empty">选择一个已完成请求查看证据链与删除证明</div>';
+      return;
+    }
+    loadEvidence(CURRENT.request.id);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadEvidence(id) {
+  try {
+    const [bundle, chain] = await Promise.all([
+      api(`/api/requests/${id}/evidence`),
+      api(`/api/requests/${id}/evidence/verify`),
+    ]);
+    const items = bundle.items || [];
+    const KIND = {
+      intake: "受理登记", triage: "合法性基础核验", triage_rejected: "受理拒绝",
+      plan: "执行计划", exemption: "匿名化豁免", risk_unconfirmed: "未确认缺口",
+      approval: "审批放行", receipt: "执行回执", export: "导出包", task_dead: "死信",
+      verification: "残留复检", certificate_issued: "签发证明", closure_failure: "闭环失败",
+    };
+    $("#evidenceBody").innerHTML = `
+      <div class="row" style="margin-bottom:8px">
+        <span class="chip ${chain.valid ? "ok" : "bad"}">${esc(id)} 链${chain.valid ? "有效" : "断裂@" + chain.broken_seq}</span>
+        <span class="chip">${chain.checked}/${chain.total} 条已校验</span>
+      </div>
+      <div>${items.map((e) => `<div class="ev">
+        <div class="t">#${e.seq} · ${KIND[e.kind] || e.kind} · ${ts(e.created_at)}</div>
+        <div class="b mono">${esc(JSON.stringify(e.payload).slice(0, 180))}</div>
+      </div>`).join("") || '<div class="empty">暂无证据</div>'}</div>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- PII 发现 ---------- */
+async function runScan() {
+  try {
+    const result = await api("/api/discovery/scan", {method: "POST", body: "{}"});
+    toast(`扫描 ${result.scanned} 个字段，${result.results.filter((r) => r.verdict === "pending").length} 个新发现`);
+    loadPending();
+    boot();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadPending() {
+  try {
+    const data = await api("/api/discovery/pending");
+    if (!data.items.length) {
+      $("#discoveryBody").innerHTML = '<div class="empty">没有待裁定的发现。点击"扫描全部字段"开始采样。</div>';
+      return;
+    }
+    $("#discoveryBody").innerHTML = `<table>
+      <thead><tr><th>系统 / 数据集</th><th>字段</th><th>探测器</th><th>置信度</th><th>命中</th><th>裁定</th></tr></thead>
+      <tbody>${data.items.map((d) => `<tr>
+        <td>${esc(d.system)} / <span class="mono">${esc(d.dataset)}</span></td>
+        <td class="mono">${esc(d.field)}</td>
+        <td class="mono">${esc(d.detector)}</td>
+        <td class="mono">${(d.confidence * 100).toFixed(0)}%</td>
+        <td class="mono">${d.matches}/${d.sampled}</td>
+        <td><button class="ok" onclick="decide('${d.id}','confirm')">确认</button>
+            <button class="danger" onclick="decide('${d.id}','reject')">驳回</button></td>
+      </tr>`).join("")}</tbody></table>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+async function decide(id, decision) {
+  try {
+    await api(`/api/discovery/${id}/decide`, {method: "POST", body: JSON.stringify({decision})});
+    toast(decision === "confirm" ? "已确认，字段进入闭包" : "已驳回");
+    loadPending();
+    boot();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- 交互 ---------- */
+function activateTab(name) {
+  const tab = document.querySelector(`.tab[data-view="${name}"]`);
+  if (!tab) return;
+  document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+  document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+  tab.classList.add("active");
+  $("#view-" + name).classList.add("active");
+  if (name === "discovery") loadPending();
+  if (name === "evidence") loadAudit();
+}
+
+// 支持 #requests / #evidence 这类可直接分享的面板链接
+document.querySelectorAll(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    const name = tab.dataset.view;
+    activateTab(name);
+    history.replaceState({}, "", name === "impact" ? location.pathname : "#" + name);
+  });
+});
+
+boot();
+if (location.hash) {
+  const [name, target] = location.hash.slice(1).split("/");
+  setTimeout(() => {
+    activateTab(name);
+    if (target) {
+      loadDetail(target, false).then(() => {
+        if (name === "evidence") loadEvidence(target);
+      });
+    }
+  }, 60);
+}
+</script>
+</body>
+</html>

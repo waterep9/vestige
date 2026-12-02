@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vestige"
+version = "1.0.0"
+description = "数据主体权利（DSAR）编排与可验证删除平台"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "waterep9" }]
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27", "pyflakes>=3"]
+
+[project.scripts]
+vestige-bootstrap = "vestige.cli:bootstrap"
+
+[tool.setuptools.packages.find]
+include = ["vestige*"]
+
+[tool.setuptools.package-data]
+vestige = ["static/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]

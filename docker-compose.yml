@@ -1,0 +1,16 @@
+services:
+  vestige:
+    build: .
+    image: vestige:1.0.0
+    ports:
+      - "8080:8080"
+    environment:
+      VESTIGE_DATA_DIR: /data
+      VESTIGE_RATE_LIMIT_PER_MIN: "6000"
+      VESTIGE_LEASE_SECONDS: "20"
+    volumes:
+      - vestige-data:/data
+    restart: unless-stopped
+
+volumes:
+  vestige-data:
